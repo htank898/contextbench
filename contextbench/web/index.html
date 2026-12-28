@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>contextbench</title>
+<link rel="icon" href="data:,">
+<style>
+/* A boxing poster's tale of the tape: two names, and one column of facts between them. */
+@font-face{font-family:Poster;src:url(/fonts/league-gothic.woff2)}
+@font-face{font-family:Wood;src:url(/fonts/holtwood.woff2)}
+@font-face{font-family:Small;src:url(/fonts/franklin-500.woff2);font-weight:500}
+@font-face{font-family:Small;src:url(/fonts/franklin-800.woff2);font-weight:800}
+:root{--stock:#efc53a;--ink:#1a1410;--red:#9e1a0f;--blue:#1b3a8a}
+*{box-sizing:border-box}
+html{background:var(--stock);color:var(--ink);font:500 16px/1.45 Small,sans-serif;-webkit-text-size-adjust:100%}
+body{margin:0;overflow-x:hidden}
+button,input,select,textarea{font:inherit;color:inherit;border-radius:0}
+button{cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.sheet{max-width:1180px;margin:0 auto;padding:0 28px}
+.top{display:flex;justify-content:space-between;gap:20px;padding:12px 0 8px;border-bottom:7px solid var(--ink);font-size:14px}
+
+.top b{font-weight:800}
+.plain{background:none;border:0;padding:0;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;font-weight:800}
+.alarm{margin:14px 0 0;padding:12px 14px;border:3px solid var(--ink);max-width:62ch}
+.alarm code{font:800 15px Small;user-select:all;white-space:nowrap}
+
+.names{position:relative;padding:6px 0 2px}
+.names input{display:block;width:100%;border:0;background:none;padding:0;margin:0;font-family:Poster;text-transform:uppercase;line-height:.92;height:1em;letter-spacing:-.005em;font-size:180px;filter:url(#press)}
+.names input::placeholder{color:currentColor;opacity:.42}
+.names .a{color:var(--red)}
+.names .b{color:var(--blue);text-align:right}
+.vs{position:absolute;z-index:1;left:50%;top:50%;transform:translate(-50%,-52%) rotate(-11deg);font:92px/1 Wood;pointer-events:none;filter:url(#press)}
+.names .b,.names .a{position:relative}
+.gap{height:46px}
+
+.tape{border-top:7px solid var(--ink);margin-top:10px}
+.tape>div{display:grid;grid-template-columns:1fr 216px 1fr;align-items:center;border-bottom:2px solid var(--ink);min-height:54px}
+.tape .label{font:27px/1 Poster;text-transform:uppercase;text-align:center;padding:8px 6px}
+.tape .label small{display:block;font:500 13px/1.3 Small;text-transform:none;margin-top:3px}
+.tape .l{text-align:right;color:var(--red);padding:8px 14px 8px 0;min-width:0}
+.tape .r{color:var(--blue);padding:8px 0 8px 14px;min-width:0}
+.tape button{color:inherit}
+.path{overflow-wrap:anywhere;font-weight:800}
+.tape select,.tape input{background:none;border:0;border-bottom:2px solid currentColor;padding:4px 0;font-weight:800;max-width:100%}
+.tape .l select,.tape .l input{text-align:right;text-align-last:right}
+.tape option{color:#000;background:#fff}
+.tape input[type=number]{appearance:textfield;width:3em;font:34px/1 Poster;padding:0}
+.tape .big{font:44px/1 Poster}
+.tape .won{text-decoration:underline;text-decoration-thickness:4px;text-underline-offset:5px}
+
+h2{font:58px/.95 Poster;text-transform:uppercase;margin:54px 0 0}
+.lead{max-width:60ch;margin:6px 0 0}
+ol{list-style:none;margin:14px 0 0;padding:0;counter-reset:q}
+ol li{counter-increment:q;display:grid;grid-template-columns:88px 5fr 6fr auto;column-gap:22px;border-top:2px solid var(--ink);padding:8px 0 10px;align-items:start}
+ol li::before{content:counter(q);font:74px/.9 Poster;margin-left:-4px}
+label.field{display:block;font-size:13px}
+textarea{display:block;width:100%;border:0;background:none;padding:3px 0;resize:none;overflow:hidden;font-size:17px;line-height:1.4;field-sizing:content;min-height:2.9em}
+li .field:first-of-type textarea{font-weight:800}
+textarea::placeholder{color:var(--ink);opacity:.62}
+.remove{font-size:14px;margin-top:2px}
+.after{border-top:2px solid var(--ink);padding-top:10px;display:flex;flex-wrap:wrap;gap:8px 26px}
+
+.how{margin:46px 0 0;font:34px/1.5 Poster;max-width:30em}
+.how select{font:inherit;background:none;border:0;border-bottom:4px solid var(--ink);padding:0 2px}
+.how option{font:16px sans-serif;color:#000;background:#fff}
+
+.stub{background:var(--ink);color:var(--stock);margin-top:40px;border-top:4px dotted var(--stock);box-shadow:0 -4px 0 var(--ink)}
+.stub .sheet{display:grid;grid-template-columns:1fr auto;gap:10px 34px;align-items:center;padding-top:22px;padding-bottom:24px}
+.stub p{margin:0;max-width:60ch}
+.stub p+p{margin-top:6px}
+.go{background:var(--stock);color:var(--ink);border:0;font:54px/1 Poster;text-transform:uppercase;padding:12px 24px 10px;transform:rotate(-1.6deg)}
+.go:disabled{opacity:.55;cursor:default}
+.stub :focus-visible{outline-color:var(--stock)}
+.meter{height:20px;border:3px solid var(--stock);margin:8px 0}
+.meter i{display:block;height:100%;background:var(--stock);width:0}
+.error{font-weight:800;border-left:12px solid var(--stock);padding-left:12px}
+
+.said{font:44px/1.08 Poster;margin:12px 0 22px;max-width:24em}
+.past{padding:0 0 80px}
+.past button{display:flex;width:100%;text-align:left;background:none;border:0;border-top:2px solid var(--ink);padding:9px 0;align-items:baseline;gap:8px}
+.past button i{flex:1;border-bottom:3px dotted var(--ink);min-width:20px}
+.past button b{font-weight:800;overflow-wrap:anywhere}
+
+dialog{border:7px solid var(--ink);background:var(--stock);color:var(--ink);padding:20px 24px;width:min(620px,calc(100vw - 24px));max-height:86vh}
+dialog::backdrop{background:var(--ink);opacity:.72}
+dialog h3{font:40px/1 Poster;text-transform:uppercase;margin:0 0 10px}
+dialog input{width:100%;background:none;border:0;border-bottom:3px solid var(--ink);padding:6px 0;font-weight:800}
+.dirs{height:min(330px,42vh);overflow:auto;margin:10px 0 14px;border-bottom:3px solid var(--ink)}
+.dirs button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--ink);padding:9px 2px;overflow-wrap:anywhere}
+.dirs button:hover,.past button:hover{background:var(--ink);color:var(--stock)}
+.past button:hover i{border-color:var(--stock)}
+.acts{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+.solid{background:var(--ink);color:var(--stock);border:0;font:28px/1 Poster;text-transform:uppercase;padding:10px 16px 8px}
+.solid:disabled{opacity:.5}
+.warns{margin:0 0 14px;padding-left:18px}.warns li{margin-bottom:6px}
+
+@media(max-width:760px){
+ .sheet{padding:0 16px}
+ .vs{font-size:54px}
+ .tape>div{grid-template-columns:1fr 1fr;align-items:start}
+ .tape .label{grid-column:1/-1;grid-row:1;text-align:left;padding:9px 0 0}
+ .tape .l,.tape .l select,.tape .l input{text-align:left;text-align-last:left}
+ .tape .r{border-left:2px solid var(--ink)}
+ ol li{grid-template-columns:50px 1fr;row-gap:8px}
+ ol li::before{font-size:52px;grid-row:1/4}
+ .remove{justify-self:start}
+ .stub .sheet{grid-template-columns:1fr}
+ .go{justify-self:start;font-size:44px}
+ h2{font-size:48px}.said{font-size:34px}.how{font-size:28px}
+}
+@media(prefers-reduced-motion:no-preference){.go:hover:not(:disabled){transform:rotate(0)}.meter i{transition:width .4s}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="press" x="-2%" y="-5%" width="104%" height="110%">
+<feTurbulence type="fractalNoise" baseFrequency=".09 .5" numOctaves="2" seed="4" result="grain"/>
+<feDisplacementMap in="SourceGraphic" in2="grain" scale="2.2" result="edge"/>
+<feColorMatrix in="grain" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 -9 0 0 6.9" result="wear"/>
+<feComposite in="edge" in2="wear" operator="in"/></filter></svg>
+
+<div class="sheet">
+  <div class="top"><b>contextbench</b><span id="account" role="status">Checking your Claude sign-in</span></div>
+  <div class="alarm" id="signin" hidden></div>
+
+  <div class="names">
+    <input class="a" id="name-a" aria-label="Name of the red side" placeholder="First folder" spellcheck="false" autocomplete="off">
+    <div class="gap"></div>
+    <div class="vs" aria-hidden="true">vs</div>
+    <input class="b" id="name-b" aria-label="Name of the blue side" placeholder="Second folder" spellcheck="false" autocomplete="off">
+  </div>
+
+  <div class="tape" id="tape">
+    <div><div class="l" data-side="a" data-slot="folder"></div><div class="label">Folder</div><div class="r" data-side="b" data-slot="folder"></div></div>
+    <div><div class="l" data-side="a" data-slot="holds"></div><div class="label">Holds</div><div class="r" data-side="b" data-slot="holds"></div></div>
+    <div><div class="l" data-side="a" data-slot="access"></div><div class="label">Claude gets it by</div><div class="r" data-side="b" data-slot="access"></div></div>
+    <div><div class="l" data-side="a" data-slot="minutes"></div><div class="label">Minutes to prepare<small>your time converting and tidying</small></div><div class="r" data-side="b" data-slot="minutes"></div></div>
+  </div>
+
+  <h2>Questions</h2>
+  <p class="lead">Both sides get every question. Claude scores the answers against what you say a good one must contain, without knowing which side is which.</p>
+  <ol id="cases"></ol>
+  <div class="after"><button class="plain" id="add">Add a question</button><button class="plain" id="sample" hidden>Load the sample files and questions</button><span id="enough"></span></div>
+
+  <p class="how">Answered by <select id="model" aria-label="Model"><option value="claude-opus-5-6">Claude Opus 5.6</option><option value="claude-sonnet-5-6">Claude Sonnet 5.6</option></select>
+  at <select id="effort" aria-label="Effort"><option>low</option><option>medium</option><option>high</option></select> effort,
+  asking each question <select id="repeats" aria-label="Times to ask each question"><option value="1">once</option><option value="2">twice</option><option value="3">3 times</option><option value="5">5 times</option></select></p>
+</div>
+
+<div class="stub"><div class="sheet">
+  <div>
+    <div id="size"><p id="calls"></p><p id="sizes"></p><p><button class="plain" id="check">Count the tokens first, free</button></p></div>
+    <div id="going" hidden><p id="progress" role="status"></p><div class="meter"><i id="bar"></i></div><p><button class="plain" id="stop">Stop after the questions under way</button></p></div>
+    <p class="error" id="error" role="alert" hidden></p>
+  </div>
+  <button class="go" id="run">Run it</button>
+</div></div>
+
+<div class="sheet">
+  <section id="result" hidden tabindex="-1">
+    <h2>Result</h2>
+    <p class="lead" id="when"></p>
+    <p class="said" id="said"></p>
+    <div class="tape" id="numbers"></div>
+    <div id="notes"></div>
+    <p><a id="full" target="_blank" rel="noopener" style="color:inherit;font-weight:800">Read every answer in the full report</a></p>
+  </section>
+  <section class="past" id="past" hidden><h2>Past runs</h2><div id="runs" style="margin-top:14px"></div></section>
+</div>
+
+<dialog id="picker" aria-labelledby="picker-title">
+  <h3 id="picker-title">Choose a folder</h3>
+  <input id="where" aria-label="Folder path" spellcheck="false">
+  <div class="dirs" id="dirs"></div>
+  <p class="error" id="picker-error" role="alert" style="border-color:var(--ink)" hidden></p>
+  <div class="acts"><button class="solid" id="choose">Use this folder</button><button class="plain" id="up">Up a level</button><button class="plain" id="cancel">Cancel</button></div>
+</dialog>
+<dialog id="converted" aria-labelledby="converted-title">
+  <h3 id="converted-title">Markdown copy made</h3><p id="converted-where"></p><ul class="warns" id="warns"></ul>
+  <button class="solid" id="converted-ok">Close</button>
+</dialog>
+
+<script>
+const TOKEN = "__TOKEN__";
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const plural = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
+const money = n => n < 0.01 ? "less than $0.01" : `$${n.toFixed(2)}`;
+
+async function api(action, body = {}) {
+  let response;
+  try {
+    response = await fetch(`/api/${action}`, {method: "POST", headers: {"X-Token": TOKEN}, body: JSON.stringify(body)});
+  } catch { throw new Error("contextbench has stopped. Start it again in your terminal, then reload this page."); }
+  if (response.status === 403) throw new Error("contextbench was restarted. Reload this page.");
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Something went wrong");
+  return data;
+}
+
+const blank = () => ({
+  library: {a: {name: "", path: "", access: "files", setup_minutes: 0}, b: {name: "", path: "", access: "files", setup_minutes: 0}},
+  cases: [{prompt: "", criteria: ""}], model: "claude-opus-5-6", effort: "medium", repeats: 1,
+});
+let setup = blank();
+let holds = {a: null, b: null};
+let running = false;
+let counted = null;
+let hasSample = false;
+
+let saving;
+function changed() {
+  counted = null;
+  fail("");
+  drawSize();
+  clearTimeout(saving);
+  saving = setTimeout(() => api("save", {setup}).catch(e => fail(e.message)), 400);
+}
+function fail(message) { $("error").textContent = message; $("error").hidden = !message; }
+
+/* The two names fill the sheet, whatever their length. */
+const pen = document.createElement("canvas").getContext("2d");
+function fit() {
+  for (const side of "ab") {
+    const input = $(`name-${side}`);
+    pen.font = "100px Poster";
+    const wide = pen.measureText((input.value || input.placeholder).toUpperCase()).width;
+    const size = Math.min(210, innerWidth * .3, input.clientWidth / wide * 98);
+    input.style.fontSize = `${Math.max(size, 26)}px`;
+  }
+}
+
+function slot(side, name) { return document.querySelector(`[data-side=${side}][data-slot=${name}]`); }
+function drawSide(side) {
+  const lib = setup.library[side];
+  $(`name-${side}`).value = lib.name;
+  slot(side, "folder").replaceChildren(
+    ...(lib.path ? [el("div", {className: "path", textContent: lib.path})] : []),
+    el("button", {className: "plain", textContent: lib.path ? "Change" : "Choose a folder", onclick: () => pick(side)}));
+  const access = el("select", {onchange: () => { lib.access = access.value; changed(); }},
+    el("option", {value: "files", textContent: "opening the files"}),
+    el("option", {value: "prompt", textContent: "one long prompt"}));
+  access.setAttribute("aria-label", `How Claude gets the ${side === "a" ? "red" : "blue"} side`);
+  access.value = lib.access;
+  slot(side, "access").replaceChildren(access);
+  const minutes = el("input", {type: "number", min: 0, step: "any", value: lib.setup_minutes,
+    oninput: () => { lib.setup_minutes = Number(minutes.value) || 0; changed(); }});
+  minutes.setAttribute("aria-label", `Minutes to prepare the ${side === "a" ? "red" : "blue"} side`);
+  slot(side, "minutes").replaceChildren(minutes);
+  drawHolds(side);
+}
+function drawHolds(side) {
+  const info = holds[side], box = slot(side, "holds");
+  if (!info) return box.replaceChildren(setup.library[side].path ? "Looking" : "Nothing yet");
+  if (info.error) return box.replaceChildren(info.error);
+  const size = info.bytes >= 1e6 ? `${(info.bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(info.bytes / 1e3)).toLocaleString()} KB`;
+  const kinds = Object.entries(info.kinds).map(([k, n]) => `${n} ${k}`).join(", ");
+  box.replaceChildren(el("div", {className: "big", textContent: plural(info.files, "file")}), el("div", {textContent: `${kinds}. ${size}`}));
+  const other = side === "a" ? "b" : "a";
+  if (info.office && !setup.library[other].path)
+    box.append(el("button", {className: "plain", textContent: "Make a Markdown copy for the other side", onclick: e => convert(side, other, e.target)}));
+}
+async function look(side) {
+  const path = setup.library[side].path;
+  holds[side] = null; drawHolds(side);
+  if (!path) return;
+  let info;
+  try { info = await api("inspect", {path}); } catch (e) { info = {error: e.message}; }
+  if (setup.library[side].path !== path) return;
+  holds[side] = info; drawHolds(side); drawSize();
+}
+function setFolder(side, path) {
+  const lib = setup.library[side], last = p => p.split(/[\\/]/).filter(Boolean).pop() || p;
+  if (!lib.name || lib.name === last(lib.path)) lib.name = last(path);
+  lib.path = path;
+  drawSide(side); fit(); changed(); look(side);
+}
+async function convert(from, to, button) {
+  button.disabled = true; button.textContent = "Converting";
+  try {
+    const done = await api("convert", {path: setup.library[from].path});
+    setup.library[to].access = "files";
+    setFolder(to, done.path);
+    drawHolds(from);
+    $("converted-where").textContent = `${plural(done.files.length, "file")} converted in ${done.seconds.toFixed(1)} seconds, saved in ${done.path}. Your originals are unchanged.`;
+    const lines = done.files.flatMap(f => f.warnings.map(w => el("li", {}, el("b", {textContent: f.name}), `: ${w}`)));
+    $("warns").replaceChildren(...lines);
+    $("converted").showModal();
+  } catch (e) { fail(e.message); $("error").scrollIntoView({block: "center"}); drawHolds(from); }
+}
+
+function drawCases(focus) {
+  $("cases").replaceChildren(...setup.cases.map((row, i) => {
+    const field = (key, label, hint) => {
+      const box = el("textarea", {value: row[key], placeholder: hint, rows: 2, oninput: () => { row[key] = box.value; grow(box); changed(); }});
+      return el("label", {className: "field"}, label, box);
+    };
+    const remove = el("button", {className: "plain remove", textContent: "Remove", onclick: () => {
+      setup.cases.splice(i, 1); if (!setup.cases.length) setup.cases.push({prompt: "", criteria: ""}); drawCases(); changed(); }});
+    remove.setAttribute("aria-label", `Remove question ${i + 1}`);
+    return el("li", {}, field("prompt", "Question", "How long do new suppliers wait to be paid?"),
+      field("criteria", "A good answer must", "Say 45 days, dropping to 30 after a year with no late deliveries"), remove);
+  }));
+  document.querySelectorAll("#cases textarea").forEach(grow);
+  if (focus) $("cases").lastElementChild.querySelector("textarea").focus();
+}
+function grow(box) { if (CSS.supports("field-sizing", "content")) return; box.style.height = "auto"; box.style.height = `${box.scrollHeight}px`; }
+
+function drawSize() {
+  const n = setup.cases.filter(c => c.prompt.trim() || c.criteria.trim()).length;
+  $("enough").textContent = n < 5 ? "You need 5 or more before a difference can be called. 20 is better." : "";
+  const calls = n * setup.repeats * 2;
+  $("calls").textContent = n ? `${plural(n, "question")} make ${calls} answers and up to ${calls} scoring calls, paid from your Claude API account.` : "Add a question to see the size of the run.";
+  $("run").disabled = !n || running;
+  const openers = ["a", "b"].filter(side => setup.library[side].access === "files");
+  $("check").hidden = !n || openers.length === 2;
+  $("sample").hidden = !hasSample || n > 0;
+  $("sizes").hidden = !n || !(counted || openers.length === 2);
+  if (openers.length === 2) $("sizes").textContent = "The cost can't be worked out ahead, because Claude decides how much of the files to open. You'll see the running cost here, and you can stop at any time.";
+  if (counted) {
+    const parts = ["a", "b"].map(side => {
+      const name = setup.library[side].name, t = counted.tokens[side];
+      return t === null ? `${name} can't be counted ahead, because Claude decides how much of the files to open.` : `${name} sends ${Math.round(t).toLocaleString()} tokens per question.`;
+    });
+    if (counted.known_input_cost !== null) parts.push(`That input costs about ${money(counted.known_input_cost)}. Answers and scoring come on top.`);
+    $("sizes").textContent = parts.join(" ");
+  }
+}
+
+function drawJob(job) {
+  running = job?.status === "running";
+  $("going").hidden = !running; $("size").hidden = running;
+  $("run").disabled = running; $("run").textContent = running ? "Running" : "Run it";
+  if (running) {
+    const spent = job.cost ? `, about ${money(job.cost)} so far` : "";
+    $("progress").textContent = job.stopping ? `Stopping. ${job.done} of ${job.total} done${spent}.` : `${job.done} of ${plural(job.total, "question")} done${spent}.`;
+    $("bar").style.width = `${job.done / job.total * 100}%`;
+    $("stop").hidden = job.stopping;
+  } else drawSize();
+}
+async function watch() {
+  while (true) {
+    let job;
+    try { ({job} = await api("job")); } catch (e) { running = false; drawJob(null); return fail(e.message); }
+    drawJob(job);
+    if (job?.status === "running") { await new Promise(r => setTimeout(r, 1000)); continue; }
+    if (job?.status === "failed") fail(`The run failed. ${job.error}`);
+    if (job?.status === "stopped") fail("Stopped before any question finished, so there is no result.");
+    if (job?.status === "done") { drawRuns((await api("state")).runs); await show(job.id); }
+    return;
+  }
+}
+
+async function show(id) {
+  let r;
+  try { r = await api("result", {id}); } catch (e) { return fail(e.message); }
+  $("when").textContent = `${r.a} against ${r.b}, ${r.started}.${r.cost ? ` The run cost about ${money(r.cost)}.` : ""}${r.note ? ` ${r.note}` : ""}`;
+  $("said").textContent = r.verdict;
+  const good = key => ["quality", "correctness", "completeness", "clarity"].includes(key) ? "higher" : "lower";
+  const line = (a, label, b, call, key) => {
+    const high = call?.endsWith("higher") ? call[0] : null;
+    const best = high && (good(key) === "higher" ? high : high === "a" ? "b" : "a");
+    const cell = (side, text) => el("div", {className: side === "a" ? "l" : "r"}, el("span", {className: `big${best === side ? " won" : ""}`, textContent: text}));
+    return el("div", {}, cell("a", a), el("div", {className: "label"}, label), cell("b", b));
+  };
+  const rows = r.rows.map(x => line(x.a, x.label.replace(" per answer", ""), x.b, x.call, x.key));
+  if (r.judged) rows.splice(4, 0, line(String(r.wins.a), `Better answers, ${plural(r.wins.tie, "tie")}`, String(r.wins.b)));
+  $("numbers").replaceChildren(...rows);
+  $("notes").replaceChildren(el("p", {className: "lead", textContent: `Red is ${r.a}, blue is ${r.b}. Figures are averages per answer. An underline marks the better side where the gap is bigger than chance would explain.`}),
+    ...[...r.pay_off, ...r.caveats].map(t => el("p", {className: "lead", textContent: t})));
+  $("full").href = `/report/${r.id}`;
+  $("result").hidden = false; $("result").focus({preventScroll: true}); $("result").scrollIntoView();
+}
+function drawRuns(runs) {
+  $("past").hidden = !runs.length;
+  $("runs").replaceChildren(...runs.map(r => el("button", {onclick: () => show(r.id)}, el("b", {textContent: r.name}), el("i"), r.started)));
+}
+
+let picking, here;
+async function pick(side) { picking = side; $("picker").showModal(); await go(setup.library[side].path || here?.path || null); }
+async function go(path) {
+  try { here = await api("browse", {path}); }
+  catch (e) { $("picker-error").textContent = e.message; $("picker-error").hidden = false; if (!here) go(null); return; }
+  $("picker-error").hidden = true;
+  $("where").value = here.path; $("up").disabled = !here.parent;
+  const join = name => here.path.replace(/[\\/]$/, "") + (here.path.includes("\\") ? "\\" : "/") + name;
+  const list = here.folders.map(name => el("button", {textContent: name, onclick: () => go(join(name))}));
+  $("dirs").replaceChildren(...list, el("p", {textContent: `${plural(here.files, "file")} directly in this folder.`}));
+  $("dirs").scrollTop = 0;
+}
+$("where").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); go($("where").value); } };
+$("up").onclick = () => here.parent && go(here.parent);
+$("cancel").onclick = () => $("picker").close();
+$("choose").onclick = async () => {
+  if ($("where").value !== here.path) { await go($("where").value); if ($("where").value !== here.path) return; }
+  $("picker").close(); setFolder(picking, here.path);
+};
+$("converted-ok").onclick = () => $("converted").close();
+
+for (const side of "ab") $(`name-${side}`).oninput = e => { setup.library[side].name = e.target.value; fit(); changed(); };
+for (const key of ["model", "effort", "repeats"]) $(key).onchange = e => { setup[key] = key === "repeats" ? Number(e.target.value) : e.target.value; changed(); };
+$("add").onclick = () => { setup.cases.push({prompt: "", criteria: ""}); drawCases(true); changed(); };
+$("sample").onclick = async () => { try { const s = await api("sample"); setup = s; drawAll(); changed(); } catch (e) { fail(e.message); } };
+$("check").onclick = async e => {
+  e.target.disabled = true; e.target.textContent = "Counting"; fail("");
+  try { const found = await api("estimate", {setup}); counted = found; drawSize(); } catch (x) { fail(x.message); }
+  e.target.disabled = false; e.target.textContent = "Count the tokens first, free";
+};
+$("run").onclick = async () => {
+  fail(""); $("run").disabled = true; $("run").textContent = "Starting";
+  try { drawJob(await api("start", {setup})); watch(); } catch (e) { drawJob(null); fail(e.message); }
+};
+$("stop").onclick = async () => { $("stop").hidden = true; try { await api("stop"); } catch (e) { fail(e.message); } };
+
+function drawAll() {
+  for (const side of "ab") { drawSide(side); look(side); }
+  for (const key of ["model", "effort", "repeats"]) $(key).value = String(setup[key]);
+  drawCases(); drawSize(); fit();
+}
+async function account() {
+  $("account").textContent = "Checking your Claude sign-in"; $("signin").hidden = true;
+  let a;
+  try { a = await api("account"); } catch (e) { $("account").textContent = e.message; return; }
+  $("account").textContent = a.ok ? "Signed in to the Claude API" : "Not connected to the Claude API";
+  if (a.ok) return;
+  const again = el("button", {className: "plain", textContent: "Check again", onclick: account});
+  const words = a.missing
+    ? ["You can set everything up now, but runs need a Claude API account. In your terminal, run ", el("code", {textContent: "ant auth login"}), " or set ", el("code", {textContent: "ANTHROPIC_API_KEY"}), " and start contextbench again. "]
+    : [`${a.problem} `];
+  $("signin").replaceChildren(...words, again); $("signin").hidden = false;
+}
+(async () => {
+  try {
+    const s = await api("state");
+    if (s.setup) setup = {...blank(), ...s.setup};
+    hasSample = s.sample;
+    drawAll(); drawRuns(s.runs); account();
+    if (s.job?.status === "running") { drawJob(s.job); watch(); }
+  } catch (e) { fail(e.message); }
+  document.fonts.load("100px Poster").then(fit);
+})();
+addEventListener("resize", fit);
+</script>
+</body>
+</html>

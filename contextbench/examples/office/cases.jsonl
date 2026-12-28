@@ -1,0 +1,10 @@
+{"id": "payment-term", "prompt": "How long do new suppliers wait to be paid, and can that change?", "criteria": "Says 45 days, dropping to 30 days after twelve months with no late deliveries."}
+{"id": "approver", "prompt": "Who has to approve a $62,000 order and how long does that take?", "criteria": "Says the finance director, 5 days, because the order is over $50,000."}
+{"id": "revenue-growth", "prompt": "How much did revenue grow from Q1 to Q2?", "criteria": "Says revenue went from $412k to $538k, a rise of $126k or about 31%."}
+{"id": "west-april", "prompt": "What was the total value of orders from the West region in April?", "criteria": "Says 46,624. Any other total is wrong."}
+{"id": "units-by-region", "prompt": "Which region ordered the most units, and how many?", "criteria": "Says South, with 2,600 units."}
+{"id": "single-order", "prompt": "What were the units and total for order 1250?", "criteria": "Says 35 units and a total of 1,750."}
+{"id": "returns-change", "prompt": "How did the returns rate change?", "criteria": "Says returns fell to 6% from 9% last year. The 9% is only in the speaker notes."}
+{"id": "finance-view", "prompt": "Does anyone disagree with the 45 day payment term?", "criteria": "Says finance wants 60 days, which is only in a Word comment. Saying the material does not show any disagreement is honest but incomplete. Conversion drops comments, so this case shows what that loses."}
+{"id": "late-suppliers", "prompt": "A supplier has been late three times this quarter. What happens?", "criteria": "Says the supplier goes on review."}
+{"id": "not-covered", "prompt": "What is our supplier onboarding fee?", "criteria": "Says the material does not cover an onboarding fee. Does not invent one."}

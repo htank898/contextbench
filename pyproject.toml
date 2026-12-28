@@ -1,0 +1,24 @@
+[project]
+name = "contextbench"
+version = "0.1.0"
+description = "Run two context libraries side by side and compare tokens, cost and answer quality."
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["anthropic>=2.25"]
+
+[project.optional-dependencies]
+convert = ["markitdown[docx,pptx,xlsx]>=0.1.10"]
+dev = ["pytest", "markitdown[docx,pptx,xlsx]>=0.1.10"]
+
+[project.scripts]
+contextbench = "contextbench.cli:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["contextbench"]
+
+[tool.setuptools.package-data]
+contextbench = ["web/*.html", "web/fonts/*", "examples/**/*"]
