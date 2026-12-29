@@ -9,7 +9,7 @@ from fake_api import serve, verdict
 from test_contextbench import OFFICE, by_library, prefers
 
 from contextbench.cli import main
-from contextbench.server import make_server
+from contextbench.server import config_from, make_server
 
 
 @pytest.fixture
@@ -135,3 +135,17 @@ def test_missing_sign_in_is_explained(app, setup, tmp_path, monkeypatch):
     assert "no Claude API sign-in" in app("start", {"setup": setup}, ok=False)["error"]
     with pytest.raises(SystemExit, match="no Claude API sign-in"):
         main(["plan", str(OFFICE / "in-prompt.toml")])
+
+
+def test_whole_setups(app, setup, monkeypatch, tmp_path):
+    (tmp_path / "short" / "CLAUDE.md").write_text("x")
+    (tmp_path / "plug").mkdir()
+    side = {"path": str(tmp_path / "short"), "access": "setup"}
+    setup |= {"max_cost": 0.5, "cases": [{"prompt": "do it", "criteria": "", "check": "true"}],
+              "library": {"a": {**side, "name": "Bare", "without": " CLAUDE.md, ", "plugins": ""},
+                          "b": {**side, "name": "Full", "plugins": str(tmp_path / "plug")}}}
+    config = config_from(setup)
+    assert config.agent.max_cost == 0.5 and config.cases[0].check == "true"
+    assert config.a.without == ("CLAUDE.md",) and config.b.plugins == (tmp_path / "plug",)
+    setup["library"]["b"]["access"] = "files"
+    assert "Both sides" in app("start", {"setup": setup}, ok=False)["error"]

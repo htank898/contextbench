@@ -13,7 +13,16 @@ import anthropic
 from .config import Config, ConfigError
 from .report import html_report
 from .runner import run, system_prompt
+from .setups import claude_command
 from .stats import summarize
+
+
+def connect_for(config: Config) -> anthropic.Anthropic | None:
+    """Everything the config needs, known to work. Setups with only checks never use the API directly."""
+    if config.agent:
+        claude_command()
+        return connect(config.judge_model) if config.judged else None
+    return connect(config.model)
 
 
 def connect(model: str) -> anthropic.Anthropic:
@@ -27,12 +36,12 @@ def connect(model: str) -> anthropic.Anthropic:
     return client
 
 
-def estimate(client: anthropic.Anthropic, config: Config) -> dict:
+def estimate(client: anthropic.Anthropic | None, config: Config) -> dict:
     """Exact input tokens where the context is known. Token counting is free; output can't be known ahead."""
     tokens: dict[str, float | None] = {}
     for side, source in (("a", config.a), ("b", config.b)):
-        if source.files():
-            tokens[side] = None  # Claude decides how much of the files to open
+        if config.agent or source.files():
+            tokens[side] = None  # Claude decides how much to do
             continue
         tokens[side] = sum(
             client.messages.count_tokens(
@@ -46,7 +55,8 @@ def estimate(client: anthropic.Anthropic, config: Config) -> dict:
     known = [t for t in tokens.values() if t is not None]
     price = config.prices.get(config.model)
     return {
-        "tokens": tokens, "answer_calls": runs * 2, "judge_calls": runs * 2,
+        "tokens": tokens, "answer_calls": runs * 2, "judge_calls": sum(bool(c.criteria) for c in config.cases) * config.repeats * 2,
+        "limit": runs * 2 * config.agent.max_cost if config.agent else None,
         "known_input_cost": sum(known) * runs * price["input"] / 1e6 if price and known else None,
         "complete": len(known) == 2,
     }
@@ -68,7 +78,7 @@ def write_report(folder: Path) -> tuple[dict, dict]:
     return meta, summary
 
 
-def start_run(client: anthropic.Anthropic, config: Config, out: Path, note: str | None = None,
+def start_run(client: anthropic.Anthropic | None, config: Config, out: Path, note: str | None = None,
               log: Callable[[str], None] = print, on_record: Callable[[dict, list[dict]], None] | None = None,
               stop: threading.Event | None = None) -> Path:
     """Run and report. on_record gets the run's details and every record so far."""
@@ -76,7 +86,7 @@ def start_run(client: anthropic.Anthropic, config: Config, out: Path, note: str 
     folder = out / now.strftime("%Y-%m-%d-%H%M%S")
     folder.mkdir(parents=True)
     meta = {
-        "name": config.name, "started": now.strftime("%Y-%m-%d %H:%M"), "note": note,
+        "kind": "setups" if config.agent else "libraries", "name": config.name, "started": now.strftime("%Y-%m-%d %H:%M"), "note": note,
         "setup": {s: {"minutes": x.setup_minutes, "cost": x.setup_cost} for s, x in (("a", config.a), ("b", config.b))},
         "a": config.a.name, "b": config.b.name, "model": config.model, "effort": config.effort,
         "judge_model": config.judge_model, "judge_effort": config.judge_effort,

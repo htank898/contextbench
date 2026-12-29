@@ -60,10 +60,12 @@ label.field{display:block;font-size:13px}
 textarea{display:block;width:100%;border:0;background:none;padding:3px 0;resize:none;overflow:hidden;font-size:17px;line-height:1.4;field-sizing:content;min-height:2.9em}
 li .field:first-of-type textarea{font-weight:800}
 textarea::placeholder{color:var(--ink);opacity:.62}
+ol.checked li{grid-template-columns:88px 4fr 5fr 4fr auto}
 .remove{font-size:14px;margin-top:2px}
 .after{border-top:2px solid var(--ink);padding-top:10px;display:flex;flex-wrap:wrap;gap:8px 26px}
 
 .how{margin:46px 0 0;font:34px/1.5 Poster;max-width:30em}
+.how input{font:inherit;width:2.4em;background:none;border:0;border-bottom:4px solid var(--ink);padding:0 2px;appearance:textfield}
 .how select{font:inherit;background:none;border:0;border-bottom:4px solid var(--ink);padding:0 2px}
 .how option{font:16px sans-serif;color:#000;background:#fff}
 
@@ -104,8 +106,8 @@ dialog input{width:100%;background:none;border:0;border-bottom:3px solid var(--i
  .tape .label{grid-column:1/-1;grid-row:1;text-align:left;padding:9px 0 0}
  .tape .l,.tape .l select,.tape .l input{text-align:left;text-align-last:left}
  .tape .r{border-left:2px solid var(--ink)}
- ol li{grid-template-columns:50px 1fr;row-gap:8px}
- ol li::before{font-size:52px;grid-row:1/4}
+ ol li,ol.checked li{grid-template-columns:50px 1fr;row-gap:8px}
+ ol li::before{font-size:52px;grid-row:1/5}
  .remove{justify-self:start}
  .stub .sheet{grid-template-columns:1fr}
  .go{justify-self:start;font-size:44px}
@@ -136,17 +138,20 @@ dialog input{width:100%;background:none;border:0;border-bottom:3px solid var(--i
     <div><div class="l" data-side="a" data-slot="folder"></div><div class="label">Folder</div><div class="r" data-side="b" data-slot="folder"></div></div>
     <div><div class="l" data-side="a" data-slot="holds"></div><div class="label">Holds</div><div class="r" data-side="b" data-slot="holds"></div></div>
     <div><div class="l" data-side="a" data-slot="access"></div><div class="label">Claude gets it by</div><div class="r" data-side="b" data-slot="access"></div></div>
+    <div class="whole" hidden><div class="l" data-side="a" data-slot="without"></div><div class="label">Leave out<small>such as CLAUDE.md, .claude</small></div><div class="r" data-side="b" data-slot="without"></div></div>
+    <div class="whole" hidden><div class="l" data-side="a" data-slot="plugins"></div><div class="label">Plugins to add<small>folders, separated by commas</small></div><div class="r" data-side="b" data-slot="plugins"></div></div>
     <div><div class="l" data-side="a" data-slot="minutes"></div><div class="label">Minutes to prepare<small>your time converting and tidying</small></div><div class="r" data-side="b" data-slot="minutes"></div></div>
   </div>
 
-  <h2>Questions</h2>
-  <p class="lead">Both sides get every question. Claude scores the answers against what you say a good one must contain, without knowing which side is which.</p>
+  <h2 id="cases-title">Questions</h2>
+  <p class="lead" id="lead"></p>
   <ol id="cases"></ol>
   <div class="after"><button class="plain" id="add">Add a question</button><button class="plain" id="sample" hidden>Load the sample files and questions</button><span id="enough"></span></div>
 
   <p class="how">Answered by <select id="model" aria-label="Model"><option value="claude-opus-5-6">Claude Opus 5.6</option><option value="claude-sonnet-5-6">Claude Sonnet 5.6</option></select>
   at <select id="effort" aria-label="Effort"><option>low</option><option>medium</option><option>high</option></select> effort,
-  asking each question <select id="repeats" aria-label="Times to ask each question"><option value="1">once</option><option value="2">twice</option><option value="3">3 times</option><option value="5">5 times</option></select></p>
+  asking each question <select id="repeats" aria-label="Times to ask each question"><option value="1">once</option><option value="2">twice</option><option value="3">3 times</option><option value="5">5 times</option></select><span class="whole" hidden>,
+  stopping any one session at <span style="white-space:nowrap">$<input type="number" id="max_cost" min="0.1" step="any" aria-label="Most a session may cost, in dollars"></span></span></p>
 </div>
 
 <div class="stub"><div class="sheet">
@@ -202,8 +207,9 @@ async function api(action, body = {}) {
 
 const blank = () => ({
   library: {a: {name: "", path: "", access: "files", setup_minutes: 0}, b: {name: "", path: "", access: "files", setup_minutes: 0}},
-  cases: [{prompt: "", criteria: ""}], model: "claude-opus-5-6", effort: "medium", repeats: 1,
+  cases: [{prompt: "", criteria: ""}], model: "claude-opus-5-6", effort: "medium", repeats: 1, max_cost: 2,
 });
+const isWhole = () => setup.library.a.access === "setup";
 let setup = blank();
 let holds = {a: null, b: null};
 let running = false;
@@ -239,17 +245,41 @@ function drawSide(side) {
   slot(side, "folder").replaceChildren(
     ...(lib.path ? [el("div", {className: "path", textContent: lib.path})] : []),
     el("button", {className: "plain", textContent: lib.path ? "Change" : "Choose a folder", onclick: () => pick(side)}));
-  const access = el("select", {onchange: () => { lib.access = access.value; changed(); }},
+  const access = el("select", {onchange: () => setAccess(side, access.value)},
     el("option", {value: "files", textContent: "opening the files"}),
-    el("option", {value: "prompt", textContent: "one long prompt"}));
+    el("option", {value: "prompt", textContent: "one long prompt"}),
+    el("option", {value: "setup", textContent: "working in a copy of it"}));
   access.setAttribute("aria-label", `How Claude gets the ${side === "a" ? "red" : "blue"} side`);
   access.value = lib.access;
   slot(side, "access").replaceChildren(access);
+  for (const [key, label] of [["without", "Files to leave out of"], ["plugins", "Plugin folders to add to"]]) {
+    const box = el("input", {value: lib[key] || "", placeholder: "nothing", spellcheck: false, autocomplete: "off", oninput: () => { lib[key] = box.value; changed(); }});
+    box.setAttribute("aria-label", `${label} the ${side === "a" ? "red" : "blue"} side`);
+    slot(side, key).replaceChildren(box);
+  }
   const minutes = el("input", {type: "number", min: 0, step: "any", value: lib.setup_minutes,
     oninput: () => { lib.setup_minutes = Number(minutes.value) || 0; changed(); }});
   minutes.setAttribute("aria-label", `Minutes to prepare the ${side === "a" ? "red" : "blue"} side`);
   slot(side, "minutes").replaceChildren(minutes);
   drawHolds(side);
+}
+/* A whole setup can only be compared with another, so the two sides switch together. */
+function setAccess(side, value) {
+  const was = isWhole(), other = setup.library[side === "a" ? "b" : "a"];
+  setup.library[side].access = value;
+  if (value === "setup") other.access = value;
+  else if (was) other.access = "files";
+  drawSide("a"); drawSide("b"); drawWhole(); drawCases(); changed();
+}
+function drawWhole() {
+  const whole = isWhole();
+  document.querySelectorAll(".whole").forEach(e => { e.hidden = !whole; });
+  $("lead").textContent = whole
+    ? "Claude Code does every task in a fresh copy of each project, never in the original. Give a task a check, a command that exits with 0 when the work is right, or say what a good result must do and Claude scores it without knowing which side is which. Checks run on your computer."
+    : "Both sides get every question. Claude scores the answers against what you say a good one must contain, without knowing which side is which.";
+  $("cases-title").textContent = whole ? "Tasks" : "Questions";
+  $("add").textContent = whole ? "Add a task" : "Add a question";
+  $("cases").classList.toggle("checked", whole);
 }
 function drawHolds(side) {
   const info = holds[side], box = slot(side, "holds");
@@ -259,7 +289,7 @@ function drawHolds(side) {
   const kinds = Object.entries(info.kinds).map(([k, n]) => `${n} ${k}`).join(", ");
   box.replaceChildren(el("div", {className: "big", textContent: plural(info.files, "file")}), el("div", {textContent: `${kinds}. ${size}`}));
   const other = side === "a" ? "b" : "a";
-  if (info.office && !setup.library[other].path)
+  if (info.office && !isWhole() && !setup.library[other].path)
     box.append(el("button", {className: "plain", textContent: "Make a Markdown copy for the other side", onclick: e => convert(side, other, e.target)}));
 }
 async function look(side) {
@@ -294,12 +324,14 @@ async function convert(from, to, button) {
 function drawCases(focus) {
   $("cases").replaceChildren(...setup.cases.map((row, i) => {
     const field = (key, label, hint) => {
-      const box = el("textarea", {value: row[key], placeholder: hint, rows: 2, oninput: () => { row[key] = box.value; grow(box); changed(); }});
+      const box = el("textarea", {value: row[key] || "", placeholder: hint, rows: 2, oninput: () => { row[key] = box.value; grow(box); changed(); }});
       return el("label", {className: "field"}, label, box);
     };
     const remove = el("button", {className: "plain remove", textContent: "Remove", onclick: () => {
       setup.cases.splice(i, 1); if (!setup.cases.length) setup.cases.push({prompt: "", criteria: ""}); drawCases(); changed(); }});
     remove.setAttribute("aria-label", `Remove question ${i + 1}`);
+    if (isWhole()) return el("li", {}, field("prompt", "Task", "Add a search function to store.py"),
+      field("criteria", "A good result must", "Optional if there is a check"), field("check", "Check", "python3 -m pytest tests"), remove);
     return el("li", {}, field("prompt", "Question", "How long do new suppliers wait to be paid?"),
       field("criteria", "A good answer must", "Say 45 days, dropping to 30 after a year with no late deliveries"), remove);
   }));
@@ -309,15 +341,20 @@ function drawCases(focus) {
 function grow(box) { if (CSS.supports("field-sizing", "content")) return; box.style.height = "auto"; box.style.height = `${box.scrollHeight}px`; }
 
 function drawSize() {
-  const n = setup.cases.filter(c => c.prompt.trim() || c.criteria.trim()).length;
+  const whole = isWhole(), asked = setup.cases.filter(c => c.prompt.trim() || c.criteria.trim() || (whole && c.check?.trim())), n = asked.length;
   $("enough").textContent = n < 5 ? "You need 5 or more before a difference can be called. 20 is better." : "";
   const calls = n * setup.repeats * 2;
   $("calls").textContent = n ? `${plural(n, "question")} make ${calls} answers and up to ${calls} scoring calls, paid from your Claude API account.` : "Add a question to see the size of the run.";
   $("run").disabled = !n || running;
+  if (whole && n) {
+    const scored = asked.filter(c => c.criteria.trim()).length * setup.repeats * 2;
+    $("calls").textContent = `${plural(n, "task")} make ${calls} Claude Code sessions${scored ? ` and up to ${scored} scoring calls, paid from your Claude API account` : ""}.`;
+  }
   const openers = ["a", "b"].filter(side => setup.library[side].access === "files");
-  $("check").hidden = !n || openers.length === 2;
+  $("check").hidden = !n || whole || openers.length === 2;
   $("sample").hidden = !hasSample || n > 0;
-  $("sizes").hidden = !n || !(counted || openers.length === 2);
+  $("sizes").hidden = !n || !(counted || whole || openers.length === 2);
+  if (whole) $("sizes").textContent = `The sessions can't cost much more than ${money(calls * (setup.max_cost || 2))} in all. You'll see the running cost here, and you can stop at any time.`;
   if (openers.length === 2) $("sizes").textContent = "The cost can't be worked out ahead, because Claude decides how much of the files to open. You'll see the running cost here, and you can stop at any time.";
   if (counted) {
     const parts = ["a", "b"].map(side => {
@@ -358,15 +395,15 @@ async function show(id) {
   try { r = await api("result", {id}); } catch (e) { return fail(e.message); }
   $("when").textContent = `${r.a} against ${r.b}, ${r.started}.${r.cost ? ` The run cost about ${money(r.cost)}.` : ""}${r.note ? ` ${r.note}` : ""}`;
   $("said").textContent = r.verdict;
-  const good = key => ["quality", "correctness", "completeness", "clarity"].includes(key) ? "higher" : "lower";
+  const good = key => ["quality", "correctness", "completeness", "clarity", "checks"].includes(key) ? "higher" : "lower";
   const line = (a, label, b, call, key) => {
     const high = call?.endsWith("higher") ? call[0] : null;
-    const best = high && (good(key) === "higher" ? high : high === "a" ? "b" : "a");
+    const best = high && key !== "refused_calls" && (good(key) === "higher" ? high : high === "a" ? "b" : "a");
     const cell = (side, text) => el("div", {className: side === "a" ? "l" : "r"}, el("span", {className: `big${best === side ? " won" : ""}`, textContent: text}));
     return el("div", {}, cell("a", a), el("div", {className: "label"}, label), cell("b", b));
   };
   const rows = r.rows.map(x => line(x.a, x.label.replace(" per answer", ""), x.b, x.call, x.key));
-  if (r.judged) rows.splice(4, 0, line(String(r.wins.a), `Better answers, ${plural(r.wins.tie, "tie")}`, String(r.wins.b)));
+  if (r.judged) rows.splice(r.rows.findIndex(x => x.key === "clarity") + 1, 0, line(String(r.wins.a), `Better answers, ${plural(r.wins.tie, "tie")}`, String(r.wins.b)));
   $("numbers").replaceChildren(...rows);
   $("notes").replaceChildren(el("p", {className: "lead", textContent: `Red is ${r.a}, blue is ${r.b}. Figures are averages per answer. An underline marks the better side where the gap is bigger than chance would explain.`}),
     ...[...r.pay_off, ...r.caveats].map(t => el("p", {className: "lead", textContent: t})));
@@ -400,6 +437,7 @@ $("choose").onclick = async () => {
 $("converted-ok").onclick = () => $("converted").close();
 
 for (const side of "ab") $(`name-${side}`).oninput = e => { setup.library[side].name = e.target.value; fit(); changed(); };
+$("max_cost").oninput = e => { setup.max_cost = Number(e.target.value) || 2; changed(); };
 for (const key of ["model", "effort", "repeats"]) $(key).onchange = e => { setup[key] = key === "repeats" ? Number(e.target.value) : e.target.value; changed(); };
 $("add").onclick = () => { setup.cases.push({prompt: "", criteria: ""}); drawCases(true); changed(); };
 $("sample").onclick = async () => { try { const s = await api("sample"); setup = s; drawAll(); changed(); } catch (e) { fail(e.message); } };
@@ -417,7 +455,8 @@ $("stop").onclick = async () => { $("stop").hidden = true; try { await api("stop
 function drawAll() {
   for (const side of "ab") { drawSide(side); look(side); }
   for (const key of ["model", "effort", "repeats"]) $(key).value = String(setup[key]);
-  drawCases(); drawSize(); fit();
+  $("max_cost").value = setup.max_cost || 2;
+  drawWhole(); drawCases(); drawSize(); fit();
 }
 async function account() {
   $("account").textContent = "Checking your Claude sign-in"; $("signin").hidden = true;
@@ -427,7 +466,7 @@ async function account() {
   if (a.ok) return;
   const again = el("button", {className: "plain", textContent: "Check again", onclick: account});
   const words = a.missing
-    ? ["You can set everything up now, but runs need a Claude API account. In your terminal, run ", el("code", {textContent: "ant auth login"}), " or set ", el("code", {textContent: "ANTHROPIC_API_KEY"}), " and start contextbench again. "]
+    ? ["You can set everything up now, but runs need a Claude API account, except whole setups with only checks, which use Claude Code's own sign-in. In your terminal, run ", el("code", {textContent: "ant auth login"}), " or set ", el("code", {textContent: "ANTHROPIC_API_KEY"}), " and start contextbench again. "]
     : [`${a.problem} `];
   $("signin").replaceChildren(...words, again); $("signin").hidden = false;
 }

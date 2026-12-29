@@ -10,7 +10,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 def serve(answer, judge):
     """answer(body) and judge(body, payload) return (text, stop_reason, output_tokens).
 
-    answer may instead return a whole response body."""
+    answer may instead return a whole response body. Streamed requests, which Claude Code makes, get the
+    same content as events."""
     seen = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -23,6 +24,8 @@ def serve(answer, judge):
                                         "mime_type": "text/plain", "created_at": "2026-01-01T00:00:00Z"})
             body = json.loads(raw)
             seen.append((self.path, body))
+            if body.get("stream"):
+                return self.stream(body, answer(body))
             size = len(json.dumps([body.get("system"), body["messages"]])) // 4
             if "count_tokens" in self.path:
                 return self.reply(200, {"input_tokens": size})
@@ -41,6 +44,32 @@ def serve(answer, judge):
                 "stop_reason": stop, "stop_sequence": None,
                 "usage": {"input_tokens": size, "output_tokens": output},
             })
+
+        def stream(self, body, content):
+            """content is one content block: text, or a tool to use."""
+            tool = content["type"] == "tool_use"
+            start = {**content, "input": {}} if tool else {"type": "text", "text": ""}
+            delta = ({"type": "input_json_delta", "partial_json": json.dumps(content["input"])} if tool
+                     else {"type": "text_delta", "text": content["text"]})
+            usage = {"input_tokens": 100, "cache_creation_input_tokens": 1000, "cache_read_input_tokens": 2000, "output_tokens": 1}
+            self.send_response(200)
+            self.send_header("content-type", "text/event-stream")
+            self.end_headers()
+            for kind, data in (
+                ("message_start", {"message": {"id": "msg_test", "type": "message", "role": "assistant", "model": body["model"],
+                                               "content": [], "stop_reason": None, "stop_sequence": None, "usage": usage}}),
+                ("content_block_start", {"index": 0, "content_block": start}),
+                ("content_block_delta", {"index": 0, "delta": delta}),
+                ("content_block_stop", {"index": 0}),
+                ("message_delta", {"delta": {"stop_reason": "tool_use" if tool else "end_turn", "stop_sequence": None},
+                                   "usage": {"output_tokens": 50}}),
+                ("message_stop", {}),
+            ):
+                self.wfile.write(f"event: {kind}\ndata: {json.dumps({'type': kind, **data})}\n\n".encode())
+
+        def do_HEAD(self):
+            self.send_response(200)
+            self.end_headers()
 
         def do_GET(self):  # a model lookup, which contextbench uses to check the sign-in
             self.reply(200, {"id": self.path.split("/")[-1], "type": "model", "display_name": "Test",

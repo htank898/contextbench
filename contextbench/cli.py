@@ -1,4 +1,4 @@
-"""Compare two context libraries. ui opens the web app; run spends API credit; the rest are free."""
+"""Compare two context libraries, or two whole Claude Code setups. ui opens the web app; run spends API credit; the rest are free."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from .convert import convert_folder
 from .report import text_report
 from .server import serve
 from .sources import SourceError
-from .workflow import connect, estimate, start_run, write_report
+from .workflow import connect_for, estimate, start_run, write_report
 
 
 def _show(folder: Path) -> None:
@@ -22,8 +22,13 @@ def _show(folder: Path) -> None:
     print(f"\nReport: {folder / 'report.html'}")
 
 
-def plan(client: anthropic.Anthropic, config: Config) -> None:
+def plan(client: anthropic.Anthropic | None, config: Config) -> None:
     found = estimate(client, config)
+    if config.agent:
+        print(f"A run makes {found['answer_calls']} Claude Code sessions and up to {found['judge_calls']} judge calls.")
+        print(f"Each session stops at ${config.agent.max_cost:.2f}, so the sessions can't cost much more than ${found['limit']:.2f} "
+              "in all." + (" Judging comes on top." if found["judge_calls"] else ""))
+        return
     for side, source in (("a", config.a), ("b", config.b)):
         if found["tokens"][side] is None:
             print(f"{source.name}: can't be counted ahead, because Claude decides how much of the files to open")
@@ -72,7 +77,7 @@ def main(argv: list[str] | None = None) -> None:
             serve(args.data, args.port, open_browser=not args.no_browser)
             return
         config = load_config(args.config)
-        client = connect(config.model)
+        client = None if args.command == "plan" and config.agent else connect_for(config)
         if args.command == "plan":
             plan(client, config)
         else:

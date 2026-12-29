@@ -14,10 +14,11 @@ import anthropic
 
 from .config import Config, ConfigError, build_config, load_cases, parse_case
 from .convert import convert_folder
-from .report import ROWS, percent, caveats, pay_off, verdict
+from .report import ROWS, caveats, pay_off, percent, shown, verdict
+from .setups import Setup
 from .sources import OFFICE_SUFFIXES, TEXT_SUFFIXES, SourceError, list_files
 from .stats import summarize
-from .workflow import connect, estimate, load_run, start_run
+from .workflow import connect, connect_for, estimate, load_run, start_run
 
 WEB = Path(__file__).parent / "web"
 SAMPLE = Path(__file__).parent / "examples" / "office"
@@ -34,6 +35,10 @@ MAX_BODY = 5_000_000
 
 def config_from(setup: dict) -> Config:
     """Turn what the page sends into the same Config a TOML file makes."""
+    access = {setup["library"][side].get("access") for side in "ab"}
+    whole = access == {"setup"}
+    if "setup" in access and not whole:
+        raise ConfigError("Both sides must be whole setups, or neither")
     libraries = {}
     for side, label in (("a", "red"), ("b", "blue")):
         raw = setup["library"][side]
@@ -49,12 +54,19 @@ def config_from(setup: dict) -> Config:
         libraries[side] = {
             "name": str(raw.get("name") or "").strip() or Path(path).name,
             "path": str(Path(path).expanduser().resolve()),
-            "access": raw.get("access", "prompt"), "setup_minutes": max(minutes, 0),
+            "setup_minutes": max(minutes, 0),
         }
+        if whole:
+            for key in ("plugins", "without"):
+                listed = [x.strip() for x in str(raw.get(key) or "").split(",") if x.strip()]
+                libraries[side][key] = [str(Path(x).expanduser()) for x in listed] if key == "plugins" else listed
+        else:
+            libraries[side]["access"] = raw.get("access", "prompt")
     cases = [
-        parse_case({**row, "id": f"question-{number}"}, f"Question {number}")
+        parse_case({**row, "id": f"question-{number}", "check": row.get("check") if whole else None}, f"Question {number}")
         for number, row in enumerate(setup.get("cases", []), 1)
         if str(row.get("prompt") or "").strip() or str(row.get("criteria") or "").strip()
+        or (whole and str(row.get("check") or "").strip())
     ]
     if not cases:
         raise ConfigError("Add at least one question")
@@ -63,9 +75,14 @@ def config_from(setup: dict) -> Config:
         raise ConfigError("Choose a model")
     names = [libraries[s]["name"] for s in "ab"]
     raw = {
-        "name": f"{names[0]} vs {names[1]}", "library": libraries, "model": model, "effort": setup.get("effort"),
+        "name": f"{names[0]} vs {names[1]}", "setup" if whole else "library": libraries, "model": model, "effort": setup.get("effort"),
         "judge_model": JUDGE, "judge_effort": "medium", "repeats": setup.get("repeats", 1), "prices": PRICES,
     }
+    if whole:
+        try:
+            raw["agent"] = {"max_cost": float(setup.get("max_cost") or 2)}
+        except ValueError:
+            raise ConfigError("The limit for each task must be a number") from None
     return build_config(raw, Path.cwd(), cases, "comparison")
 
 
@@ -106,7 +123,7 @@ def result(folder: Path) -> dict:
     rows = []
     for key, label, form in ROWS:
         metric = summary["metrics"][key]
-        if metric and (key != "tool_calls" or metric["a"] or metric["b"]):
+        if shown(key, metric):
             rows.append({"key": key, "label": label, "a": form.format(metric["a"]), "b": form.format(metric["b"]),
                          "change": percent(metric), "call": metric["call"]})
     return {
@@ -182,14 +199,15 @@ class App:
 
     def estimate(self, body: dict) -> dict:
         config = config_from(body["setup"])
-        return estimate(connect(config.model), config)
+        return estimate(connect_for(config), config)
 
     def start(self, body: dict) -> dict:
         config = config_from(body["setup"])
         # Fail on an unreadable library now, not after the run has started.
         for source in (config.a, config.b):
-            source.context_for(config.cases[0].prompt)
-        client = connect(config.model)
+            if not isinstance(source, Setup):
+                source.context_for(config.cases[0].prompt)
+        client = connect_for(config)
         with self.lock:
             if self.job and self.job["status"] == "running":
                 raise ConfigError("A run is already going")

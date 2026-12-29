@@ -1,12 +1,17 @@
 # contextbench
 
-Runs the same prompts against two context libraries and compares tokens, cost, time and answer quality.
+Tells you whether your context engineering is working, by running the same prompts two ways and comparing the results. It compares either:
+
+- **Two libraries of context**, such as Office files and their Markdown copies. Claude answers questions from each.
+- **Two whole setups for Claude Code**, such as a project with and without its hooks. Claude does tasks in each.
+
+You get answer quality, tokens, cost and time for both sides, and whether each gap is bigger than chance would explain.
 
 This is an early version. So far it has been tested only against a stand-in for the Claude API, so there are no results from it to share yet.
 
 ## Set up
 
-You need [uv](https://docs.astral.sh/uv/) and access to the Claude API.
+You need [uv](https://docs.astral.sh/uv/) and access to the Claude API. To compare whole setups you also need [Claude Code](https://code.claude.com/docs/en/setup) and git.
 
 ```
 uv tool install "contextbench[convert] @ git+https://github.com/htank898/context-engineering-tools#subdirectory=tools/contextbench"
@@ -42,6 +47,44 @@ In the web app, fill in the page. On the command line, copy [`bench.toml`](conte
 2. **The cases.** One JSON object per line, with an `id`, a `prompt`, and the `criteria` a good answer must meet. Use real questions, and write the criteria yourself, because the judge scores against them. Five is the minimum for any call; 20 or more gives a useful one.
 3. **The models and prices**, if you want something other than the defaults.
 
+## Compare two whole setups
+
+A setup is a project folder with everything Claude Code finds in it: `CLAUDE.md`, hooks, skills and settings. You can use the same project for both sides and leave something out of one:
+
+```toml
+[setup.a]
+name = "Bare"
+path = "my-project"
+without = ["CLAUDE.md", ".claude"]
+
+[setup.b]
+name = "Full"
+path = "my-project"
+plugins = ["path/to/a-plugin"]   # plugins to add, if any
+
+[agent]
+max_cost = 2                     # dollars, stops any one session that reaches it
+timeout_minutes = 30
+allowed_tools = ["Bash(npm test)"]
+```
+
+Each case is a task, such as "Add a search function to store.py". Give it a `check`, `criteria`, or both:
+
+- A **check** is a command run in the finished project. Exit code 0 is a pass. Keep its files next to your config, where Claude can't see them, and find them through `$CONTEXTBENCH_DIR`.
+- **Criteria** are for the judge, which sees Claude's answer and a diff of its changes.
+
+With checks alone, you need Claude Code signed in and no API account. On a Claude subscription, a run then uses your plan's allowance, and the cost shown is what it would have cost at list price.
+
+[`examples/python-guard`](examples/python-guard) tests the python-guard plugin on and off with six small tasks. Run it from a clone of this repository. In the web app, choose "working in a copy of it".
+
+How it is kept fair and safe:
+
+- Every task gets its own fresh copy of the project, with new git history and no remote. Your folder and repository are not touched. The copy is not a sandbox, though: hooks, checks and allowed commands run on your computer as you.
+- Your own Claude Code settings, plugins, memory and MCP servers are left out of both sides. Only what the project brings counts. MCP servers inside plugins are left out too.
+- Claude may edit files and run read-only commands. Anything else needs `allowed_tools` or the project's own permission rules, and is refused otherwise. The report counts refusals, by hooks or permissions.
+- The run stops if a plugin fails to load, because both sides would then be the same.
+- Input tokens count what Claude reads again at every step, mostly from cache. Compare the cost instead.
+
 ## Is converting Office files to Markdown worth it?
 
 [`contextbench/examples/office`](contextbench/examples/office) has the same three files as originals and as Markdown, and two comparisons:
@@ -61,11 +104,12 @@ With `access = "files"`:
 
 ## How the comparison works
 
-- Both libraries get the same model, instructions, settings and question. Only the context, and how Claude reaches it, differs.
+- Both sides get the same model, instructions, settings and question. Only the context, and how Claude reaches it, differs.
 - Token counts come from the API's own usage numbers. Output tokens include the model's thinking.
 - Costs use list prices. The tool does not turn caching on, so if you cache context in production, the real gap in input cost will be smaller.
-- The judge never sees library names or the context. It scores each pair twice with the order swapped, and a win counts only if both passes agree.
+- The judge never sees the names of the two sides, or the context. It scores each pair twice with the order swapped, and a win counts only if both passes agree.
 - A difference is called only when its 95% interval, resampled over cases, excludes zero.
+- For whole setups, the checks passed are compared the same way.
 - Failed, cut-off and refused answers are reported separately and left out of the averages.
 - The judge is a model too. Read some cases in the report before you rely on the scores.
 
@@ -77,7 +121,7 @@ The sample shop, Fernway Supply, is made up.
 uv run --extra dev pytest
 ```
 
-The tests use a local stand-in for the Claude API and cost nothing.
+The tests use a local stand-in for the Claude API and cost nothing. One runs the real Claude Code against that stand-in, and is skipped if you don't have it.
 
 ## Licenses
 

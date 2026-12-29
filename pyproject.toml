@@ -1,14 +1,14 @@
 [project]
 name = "contextbench"
 version = "0.1.0"
-description = "Run two context libraries side by side and compare tokens, cost and answer quality."
+description = "Run two context libraries, or two Claude Code setups, side by side and compare tokens, cost and answer quality."
 license = "MIT"
 requires-python = ">=3.11"
 dependencies = ["anthropic>=2.25"]
 
 [project.optional-dependencies]
 convert = ["markitdown[docx,pptx,xlsx]>=0.1.10"]
-dev = ["pytest", "markitdown[docx,pptx,xlsx]>=0.1.10"]
+dev = ["pytest", "ruff==0.17.8", "markitdown[docx,pptx,xlsx]>=0.1.10"]
 
 [project.scripts]
 contextbench = "contextbench.cli:main"

@@ -50,6 +50,8 @@ def compare(pairs: list[tuple[str, float, float]]) -> dict | None:
 
 
 def cost(record: dict, price: dict | None) -> float | None:
+    if "cost_usd" in record:  # Claude Code adds up its own, over every model it used
+        return record["cost_usd"]
     if not price or record.get("input_tokens") is None:
         return None
     write, read = record["cache_write_tokens"], record["cache_read_tokens"]
@@ -96,7 +98,9 @@ def summarize(meta: dict, records: list[dict]) -> dict:
         "output_tokens": answers(lambda x: x["output_tokens"]),
         "seconds": answers(lambda x: x["seconds"]),
         "tool_calls": answers(lambda x: x["tool_calls"]),
-        "cost": answers(lambda x: cost(x, price)) if price else None,
+        "cost": answers(lambda x: cost(x, price)) if both and cost(both[0]["a"], price) is not None else None,
+        "refused_calls": answers(lambda x: x.get("refused_calls", 0)),
+        "checks": compare([(r["case"], *(float(r[s]["check"]["passed"]) for s in "ab")) for r in both if r["a"].get("check")]),
         "quality": compare([(r["case"], quality(r["judge"]["a"]), quality(r["judge"]["b"])) for r in judged]),
     }
     for key in QUALITY:
@@ -106,6 +110,7 @@ def summarize(meta: dict, records: list[dict]) -> dict:
     answer_costs = [cost(r[s], price) for r in records for s in "ab"]
     judge_costs = [cost(c, judge_price) for r in records if r["judge"] for c in r["judge"]["calls"]]
     known = [c for c in answer_costs + judge_costs if c is not None]
+    priced = price or any("cost_usd" in r[s] for r in records for s in "ab")
     return {
         "metrics": metrics,
         "break_even": {
@@ -119,6 +124,6 @@ def summarize(meta: dict, records: list[dict]) -> dict:
             s: {k: n for k in ("error", "truncated", "refusal") if (n := sum(r[s]["status"] == k for r in records))}
             for s in "ab"
         },
-        "judge_failures": len(both) - len(judged),
-        "total_cost": sum(known) if price and judge_price else None,
+        "judge_failures": sum(bool(r["criteria"]) for r in both) - len(judged),
+        "total_cost": sum(known) if known and priced and (judge_price or not judge_costs) else None,
     }

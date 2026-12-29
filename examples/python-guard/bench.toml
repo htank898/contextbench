@@ -1,0 +1,23 @@
+# Does python-guard make Claude's Python safer, and what does it cost?
+# Run it from a clone of this repository. It needs `pip install ruff==0.17.8` for python-guard.
+name = "python-guard on and off"
+cases = "cases.jsonl"
+model = "claude-opus-5-6"
+effort = "medium"
+repeats = 1        # raise to 3 or more to smooth out run-to-run variation
+
+[setup.a]
+name = "No hooks"
+path = "project"
+
+[setup.b]
+name = "python-guard"
+path = "project"
+plugins = ["../../../../plugins/python-guard"]
+
+# To test your own CLAUDE.md, hooks and skills instead, use one project for both and leave them out of one side:
+# without = ["CLAUDE.md", ".claude"]
+
+[agent]
+max_cost = 0.5     # dollars. Stops any one session that reaches it
+# allowed_tools = ["Bash(python3 *)"]   # file edits are allowed already, other commands are not
