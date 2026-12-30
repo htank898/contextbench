@@ -17,7 +17,7 @@ from contextbench.config import ConfigError, load_config
 from contextbench.sources import SourceError
 
 EXAMPLE = Path(__file__).parent.parent / "examples" / "python-guard"
-GUARD = EXAMPLE.parents[2] / "context-engineering-tools" / "plugins" / "python-guard"
+GUARD = EXAMPLE.parents[2] / "context-engineering-tools" / "hooks" / "python-guard"
 
 # Does the job properly only where the project tells it to, and writes down how it was called.
 STUB = '''#!%s
@@ -294,7 +294,7 @@ def test_real_claude_code_with_and_without_python_guard(tmp_path, monkeypatch):
     monkeypatch.setenv("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1")
     bench = tmp_path / "bench"
     shutil.copytree(EXAMPLE, bench)
-    (bench / "bench.toml").write_text((bench / "bench.toml").read_text().replace("../../../context-engineering-tools/plugins/python-guard", str(GUARD)))
+    (bench / "bench.toml").write_text((bench / "bench.toml").read_text().replace("../../../context-engineering-tools/hooks/python-guard", str(GUARD)))
     rows = (bench / "cases.jsonl").read_text().splitlines()
     (bench / "cases.jsonl").write_text(next(row for row in rows if '"drafts"' in row))
     with serve(model, None) as (url, _):
