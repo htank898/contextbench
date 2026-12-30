@@ -14,7 +14,7 @@ This is an early version. So far it has been tested only against a stand-in for 
 You need [uv](https://docs.astral.sh/uv/) and access to the Claude API. To compare whole setups you also need [Claude Code](https://code.claude.com/docs/en/setup) and git.
 
 ```
-uv tool install "contextbench[convert] @ git+https://github.com/htank898/context-engineering-tools#subdirectory=tools/contextbench"
+uv tool install "contextbench[convert] @ git+https://github.com/htank898/contextbench"
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 ```
 
@@ -75,7 +75,7 @@ Each case is a task, such as "Add a search function to store.py". Give it a `che
 
 With checks alone, you need Claude Code signed in and no API account. On a Claude subscription, a run then uses your plan's allowance, and the cost shown is what it would have cost at list price.
 
-[`examples/python-guard`](examples/python-guard) tests the python-guard plugin on and off with six small tasks. Run it from a clone of this repository. In the web app, choose "working in a copy of it".
+[`examples/python-guard`](examples/python-guard) tests the [python-guard](https://github.com/htank898/context-engineering-tools/tree/main/plugins/python-guard) plugin on and off with six small tasks. To run it, clone this repository and [context-engineering-tools](https://github.com/htank898/context-engineering-tools) into the same folder. In the web app, choose "working in a copy of it".
 
 How it is kept fair and safe:
 
@@ -121,8 +121,8 @@ The sample shop, Fernway Supply, is made up.
 uv run --extra dev pytest
 ```
 
-The tests use a local stand-in for the Claude API and cost nothing. One runs the real Claude Code against that stand-in, and is skipped if you don't have it.
+The tests use a local stand-in for the Claude API and cost nothing. One runs the real Claude Code against that stand-in with python-guard, and is skipped if you don't have Claude Code or a clone of context-engineering-tools next to this one.
 
 ## Licenses
 
-MIT, like the rest of this repository, except the fonts in `contextbench/web/fonts`. Those are under the SIL Open Font License, included beside them in `LICENSES.txt`.
+MIT (see [`LICENSE`](LICENSE)), except the fonts in `contextbench/web/fonts`. Those are under the SIL Open Font License, included beside them in `LICENSES.txt`.

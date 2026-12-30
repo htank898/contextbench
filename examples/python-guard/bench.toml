@@ -1,5 +1,5 @@
 # Does python-guard make Claude's Python safer, and what does it cost?
-# Run it from a clone of this repository. It needs `pip install ruff==0.17.8` for python-guard.
+# Clone this repository and htank898/context-engineering-tools into the same folder first. It also needs `pip install ruff==0.17.8` for python-guard.
 name = "python-guard on and off"
 cases = "cases.jsonl"
 model = "claude-opus-5-6"
@@ -13,7 +13,7 @@ path = "project"
 [setup.b]
 name = "python-guard"
 path = "project"
-plugins = ["../../../../plugins/python-guard"]
+plugins = ["../../../context-engineering-tools/plugins/python-guard"]
 
 # To test your own CLAUDE.md, hooks and skills instead, use one project for both and leave them out of one side:
 # without = ["CLAUDE.md", ".claude"]
