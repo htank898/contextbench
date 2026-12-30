@@ -13,7 +13,7 @@ path = "project"
 [setup.b]
 name = "python-guard"
 path = "project"
-plugins = ["../../../context-engineering-tools/plugins/python-guard"]
+plugins = ["../../../context-engineering-tools/hooks/python-guard"]
 
 # To test your own CLAUDE.md, hooks and skills instead, use one project for both and leave them out of one side:
 # without = ["CLAUDE.md", ".claude"]

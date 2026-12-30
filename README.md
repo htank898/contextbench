@@ -75,7 +75,7 @@ Each case is a task, such as "Add a search function to store.py". Give it a `che
 
 With checks alone, you need Claude Code signed in and no API account. On a Claude subscription, a run then uses your plan's allowance, and the cost shown is what it would have cost at list price.
 
-[`examples/python-guard`](examples/python-guard) tests the [python-guard](https://github.com/htank898/context-engineering-tools/tree/main/plugins/python-guard) plugin on and off with six small tasks. To run it, clone this repository and [context-engineering-tools](https://github.com/htank898/context-engineering-tools) into the same folder. In the web app, choose "working in a copy of it".
+[`examples/python-guard`](examples/python-guard) tests the [python-guard](https://github.com/htank898/context-engineering-tools/tree/main/hooks/python-guard) plugin on and off with six small tasks. To run it, clone this repository and [context-engineering-tools](https://github.com/htank898/context-engineering-tools) into the same folder. In the web app, choose "working in a copy of it".
 
 How it is kept fair and safe:
 
